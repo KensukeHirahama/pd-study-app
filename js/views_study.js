@@ -2,7 +2,9 @@
 import { h, clear } from './dom.js';
 import { state, save } from './store.js';
 import { data, examById, sectionInfo, loadSection, loadMockPool, loadB, loadQuizOf } from './data.js';
-import { rich } from './richtext.js';
+import { rich, bodyNodes } from './richtext.js';
+import { essenceNode, lessonBodyNodes } from './blocks.js';
+import { speakButton, stopSpeech } from './speech.js';
 import { mountQuiz } from './quiz.js';
 import { markRead, isRead } from './progress.js';
 import { pickRandom } from './mock_select.js';
@@ -45,24 +47,7 @@ export async function tocView() {
 }
 
 // ---- 節の本文 ----
-/** 本文の1段落 → ノード。「・」の箇条書き(行頭、または「。・」「:・」の後)は箇条書きにする */
-export function bodyNodes(text) {
-  const out = [];
-  const lines = String(text).replace(/([。：:])・/g, '$1\u0000・').split(/\n|\u0000/);
-  let list = null;
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith('・')) {
-      if (!list) { list = h('ul', { class: 'bullets' }); out.push(list); }
-      list.appendChild(h('li', null, rich(line.replace(/^・\s*/, ''))));
-    } else {
-      list = null;
-      out.push(h('p', null, rich(line)));
-    }
-  }
-  return out;
-}
+export { bodyNodes }; // 段落の文字列 → ノード(richtext.js にある。これまでの import 先のために残す)
 
 export async function sectionView({ id }) {
   const info = sectionInfo(id);
@@ -93,7 +78,7 @@ export async function sectionView({ id }) {
     if (!sec.quiz.length) { quizBox.append(h('p', { class: 'meta' }, '節末チェックは準備中です。')); return; }
     const b = h('button', { type: 'button', class: 'btn primary' }, `節末チェックを始める(${sec.quiz.length}問)`);
     b.addEventListener('click', () => { startQuiz(); quizBox.scrollIntoView({ block: 'start' }); });
-    quizBox.append(h('p', null, '5問程度の四肢択一です。間違えた問題は「復習」に入ります。'), b);
+    quizBox.append(h('p', null, `${sec.quiz.length}問の四肢択一です。間違えた問題は「復習」に入ります。`), b);
   }
   showStartCard();
   const readBtn = h('button', { type: 'button', class: 'btn', 'aria-pressed': isRead(id) ? 'true' : 'false' });
@@ -101,8 +86,10 @@ export async function sectionView({ id }) {
   readBtn.addEventListener('click', () => { markRead(id, !isRead(id)); syncRead(); });
   syncRead();
 
+  // 小分類: 見出し(+読み上げボタン)→「ひとことで」→ 本文の段落と図解・事例・ツボ・例題(書かれた順)
   const lessonEls = sec.lessons.map((l, i) => h('section', { class: 'lesson', 'aria-labelledby': `les-${i}` },
-    h('h2', { id: `les-${i}` }, l.heading), (l.body || []).map(bodyNodes)));
+    h('div', { class: 'lesson-head' }, h('h2', { id: `les-${i}` }, l.heading), speakButton(l)),
+    essenceNode(l.essence), lessonBodyNodes(l)));
   const jump = (el) => () => el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   const termsSec = h('section', { class: 'terms-sec', 'aria-labelledby': 'terms-h' },
     h('h2', { id: 'terms-h' }, `この節の用語(${terms.length}語)`),
@@ -125,6 +112,7 @@ export async function sectionView({ id }) {
       h('nav', { class: 'pager', 'aria-label': '前後の節' },
         prev ? h('a', { class: 'btn', href: `#/s/${prev.id}` }, `‹ ${prev.no} ${prev.title}`) : h('span'),
         nextS ? h('a', { class: 'btn', href: `#/s/${nextS.id}` }, `${nextS.no} ${nextS.title} ›`) : h('span'))),
+    cleanup: stopSpeech, // 画面を離れたら読み上げを止める
   };
 }
 
