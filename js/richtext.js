@@ -73,3 +73,22 @@ export function rich(text, { link = true } = {}) {
   }
   return f;
 }
+
+/** 本文の1段落 → ノード。「・」の箇条書き(行頭、または「。・」「:・」の後)は箇条書きにする */
+export function bodyNodes(text) {
+  const out = [];
+  const lines = String(text).replace(/([。：:])・/g, '$1\u0000・').split(/\n|\u0000/);
+  let list = null;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('・')) {
+      if (!list) { list = h('ul', { class: 'bullets' }); out.push(list); }
+      list.appendChild(h('li', null, rich(line.replace(/^・\s*/, ''))));
+    } else {
+      list = null;
+      out.push(h('p', null, rich(line)));
+    }
+  }
+  return out;
+}
