@@ -1,0 +1,252 @@
+/* 図解 v3: 関係が形で見える図(段階・関係・入れ子・動き・前後・じょうご・分布・軸・輪)。
+   色の段階(--r0〜--r5。数字が大きいほど濃い/強い)と、動きの種類の色(--fl-*)は、ライト/ダークで別の値にする。
+   style 属性は CSP で使えないので、位置や色の変数は JS が CSSOM で付ける(app/js/figtext.js の sty)。 */
+
+:root {
+  --r0:#cfdcf2; --r0i:#1d1d1f; --r1:#9db8e0; --r1i:#1d1d1f; --r2:#5f86c8; --r2i:#101828;
+  --r3:#3a68b4; --r3i:#ffffff; --r4:#24509e; --r4i:#ffffff; --r5:#12358a; --r5i:#ffffff;
+  --fl-money:#1b8049; --fl-goods:#b3560a; --fl-info:#2a62d4; --fl-service:#8444cc; --fl-value:#cc3577; --fl-people:#666d78; --fl-on:#ffffff;
+  --rel-1:#16388c; --rel-1i:#ffffff; --rel-2:#1a748f; --rel-2i:#ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --r0:#2c3a58; --r0i:#ececec; --r1:#3b5384; --r1i:#ffffff; --r2:#4d6fb0; --r2i:#ffffff;
+    --r3:#6f92d8; --r3i:#0f1522; --r4:#92b1f0; --r4i:#0f1522; --r5:#b8cdfa; --r5i:#0f1522;
+    --fl-money:#5fd08c; --fl-goods:#ffa24d; --fl-info:#7fa6ff; --fl-service:#c19bff; --fl-value:#ff85b3; --fl-people:#b4b9c2; --fl-on:#10131c;
+    --rel-1:#8fb0ff; --rel-1i:#0f1522; --rel-2:#62c4df; --rel-2i:#0b1a20;
+  }
+}
+:root[data-theme="dark"] {
+  --r0:#2c3a58; --r0i:#ececec; --r1:#3b5384; --r1i:#ffffff; --r2:#4d6fb0; --r2i:#ffffff;
+  --r3:#6f92d8; --r3i:#0f1522; --r4:#92b1f0; --r4i:#0f1522; --r5:#b8cdfa; --r5i:#0f1522;
+  --fl-money:#5fd08c; --fl-goods:#ffa24d; --fl-info:#7fa6ff; --fl-service:#c19bff; --fl-value:#ff85b3; --fl-people:#b4b9c2; --fl-on:#10131c;
+  --rel-1:#8fb0ff; --rel-1i:#0f1522; --rel-2:#62c4df; --rel-2i:#0b1a20;
+}
+
+/* 色のついた面の中の用語リンクは、面の文字色のまま(点線で見分ける) */
+:is(.stg-head, .nest, .ds-leg, .rel-table thead, .mx-cell, .ba-after) .term { color: inherit; border-bottom-color: currentColor; }
+.fig-in-case { margin: 0 0 14px; background: var(--bg); }
+
+/* ---------------- stages: 段階・発展(左→右で濃くなる。狭いと上→下) ---------------- */
+.stg { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px 0; --bk: var(--sub); }
+.stg[data-slots="1"] { grid-template-columns: 48px minmax(0, 1fr); }
+.stg[data-slots="2"] { grid-template-columns: 48px 48px minmax(0, 1fr); }
+.stg > .stg-card { grid-column: 1; grid-row: calc(var(--i) + 1); }
+.stg[data-slots="1"] > .stg-card { grid-column: 2; }
+.stg[data-slots="2"] > .stg-card { grid-column: 3; }
+.stg-card { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 2px solid var(--c); border-radius: 14px; }
+.stg-head { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 10px; background: var(--c); color: var(--ci); border-radius: 11px 11px 0 0; text-align: center; font-size: 16px; line-height: 1.4; }
+.stg-ico { flex: none; }
+.stg-body { flex: 1; padding: 10px 12px 12px; }
+.stg-desc { font-weight: 700; font-size: 14.5px; line-height: 1.65; text-align: center; }
+.stg-ex { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 10px; font-size: 13.5px; line-height: 1.65; }
+.stg-ex-k { flex: none; padding: 0 9px; border-radius: 99px; background: var(--line); color: var(--ink); font-size: 12.5px; font-weight: 700; line-height: 1.7; }
+.stg-ex-v { flex: 1 1 7em; min-width: 0; }
+/* 次の段へ進む矢印(色は次の段の色) */
+.stg-card::after { content: ""; position: absolute; left: 50%; top: 100%; margin: 4px 0 0 -14px; border-top: 16px solid var(--cn, transparent); border-left: 14px solid transparent; border-right: 14px solid transparent; }
+/* かぎ括弧(縦並びのときは左に、縦書きの注記つき) */
+.stg-brk { position: relative; grid-column: calc(var(--slot) + 1); grid-row: calc(var(--from) + 1) / calc(var(--to) + 2); margin: 0; min-width: 0; }
+.stg-brk::before { content: ""; position: absolute; right: 8px; top: 0; bottom: 0; width: 12px; border: 3px solid var(--bk); border-right: 0; border-radius: 6px 0 0 6px; }
+.stg-brk-label { position: absolute; left: 0; top: 0; bottom: 0; width: 36px; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; font-size: 12.5px; font-weight: 700; line-height: 1.35; color: var(--info); text-align: center; }
+/* 軸(効率化 → 変革・創造 のようなグラデーションの矢印) */
+.stg-axis { margin-top: 18px; }
+.stg-axis-ends { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.stg-axis-bar { position: relative; height: 16px; margin-right: 18px; border-radius: 8px; background: linear-gradient(90deg, var(--a0), var(--a1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a1) 40%, transparent); }
+.stg-axis-bar::after { content: ""; position: absolute; left: 100%; top: 50%; margin-top: -14px; border-left: 18px solid var(--a1); border-top: 14px solid transparent; border-bottom: 14px solid transparent; }
+@container fig (min-width: 520px) {
+  .stg:not([data-n="5"], [data-n="6"]) { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: 30px; }
+  .stg:not([data-n="5"], [data-n="6"]) > .stg-card { grid-column: calc(var(--i) + 1); grid-row: 1; }
+  .stg:not([data-n="5"], [data-n="6"]) > .stg-brk { grid-column: calc(var(--from) + 1) / calc(var(--to) + 2); grid-row: calc(var(--slot) + 2); }
+  .stg:not([data-n="5"], [data-n="6"]) .stg-card::after { left: 100%; top: 50%; margin: -14px 0 0 7px; border: 0; border-left: 16px solid var(--cn, transparent); border-top: 14px solid transparent; border-bottom: 14px solid transparent; }
+  .stg:not([data-n="5"], [data-n="6"]) .stg-brk { padding-top: 20px; margin-top: -14px; }
+  .stg:not([data-n="5"], [data-n="6"]) .stg-brk::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 12px; border: 3px solid var(--bk); border-top: 0; border-radius: 0 0 6px 6px; }
+  .stg:not([data-n="5"], [data-n="6"]) .stg-brk-label { position: static; width: auto; display: block; writing-mode: horizontal-tb; font-size: 14px; }
+}
+@container fig (min-width: 640px) {
+  .stg[data-n="5"], .stg[data-n="6"] { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: 26px; }
+  .stg[data-n="5"] > .stg-card, .stg[data-n="6"] > .stg-card { grid-column: calc(var(--i) + 1); grid-row: 1; }
+  .stg[data-n="5"] > .stg-brk, .stg[data-n="6"] > .stg-brk { grid-column: calc(var(--from) + 1) / calc(var(--to) + 2); grid-row: calc(var(--slot) + 2); padding-top: 20px; margin-top: -14px; }
+  :is(.stg[data-n="5"], .stg[data-n="6"]) .stg-card::after { left: 100%; top: 50%; margin: -14px 0 0 6px; border: 0; border-left: 14px solid var(--cn, transparent); border-top: 14px solid transparent; border-bottom: 14px solid transparent; }
+  :is(.stg[data-n="5"], .stg[data-n="6"]) .stg-brk::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 12px; border: 3px solid var(--bk); border-top: 0; border-radius: 0 0 6px 6px; }
+  :is(.stg[data-n="5"], .stg[data-n="6"]) .stg-brk-label { position: static; width: auto; display: block; writing-mode: horizontal-tb; font-size: 14px; }
+  :is(.stg[data-n="5"], .stg[data-n="6"]) .stg-head { font-size: 15px; }
+  :is(.stg[data-n="5"], .stg[data-n="6"]) .stg-desc { font-size: 14px; }
+}
+.stg-brk-label { text-align: center; }
+
+/* ---------------- relation: 概念どうしの関係(パネル+ラベル付きの太い矢印) ---------------- */
+.rel { display: grid; grid-template-columns: minmax(0, 1fr); }
+.rel-panel { min-width: 0; padding: 12px 14px 14px; background: var(--card); border: 2px solid color-mix(in srgb, var(--ink) 22%, var(--card)); border-radius: 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+.rel-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.rel-titles { min-width: 0; }
+.rel-name { display: block; font-size: 17px; line-height: 1.4; }
+.rel-sub { display: block; font-size: 12.5px; line-height: 1.5; color: var(--sub); }
+.rel-ico { flex: none; color: var(--rel-1); margin: -2px -2px 0 0; }
+.rel-lines { margin: 8px 0 0; display: grid; gap: 8px; }
+.rel-line dt { font-size: 13px; font-weight: 700; color: var(--rel-1); }
+.rel-line dd { margin: 0; font-size: 14.5px; line-height: 1.65; }
+.rel-meta dd { font-style: normal; }
+.rel-gap { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 6px 0; }
+.rel-arrow { --rb: var(--rel-1); --rbi: var(--rel-1i); flex: 0 1 158px; min-width: 0; min-height: 76px; display: flex; align-items: center; justify-content: center; padding: 0 14% 36px; text-align: center; background: var(--rb); color: var(--rbi); font-size: 14px; font-weight: 700; line-height: 1.2; }
+.rel-arrow[data-tone="soft"] { --rb: var(--rel-2); --rbi: var(--rel-2i); }
+.rel-arrow[data-fwd="1"] { clip-path: polygon(15% 0, 85% 0, 85% 50%, 100% 50%, 50% 100%, 0 50%, 15% 50%); }
+.rel-arrow[data-fwd="0"] { clip-path: polygon(50% 0, 100% 50%, 85% 50%, 85% 100%, 15% 100%, 15% 50%, 0 50%); padding: 36px 14% 0; }
+.rel-table { margin-top: 14px; }
+.rel-table .cmp thead th { background: var(--rel-1); color: var(--rel-1i); }
+@container fig (min-width: 560px) {
+  .rel[data-n="2"] { grid-template-columns: minmax(0, 1fr) 156px minmax(0, 1fr); align-items: stretch; }
+  .rel[data-n="2"] .rel-gap { flex-direction: column; padding: 0 8px; }
+  .rel[data-n="2"] .rel-arrow { flex: 0 0 auto; width: 100%; min-height: 60px; padding: 0 28% 0 8%; }
+  .rel[data-n="2"] .rel-arrow[data-fwd="1"] { clip-path: polygon(0 16%, 76% 16%, 76% 0, 100% 50%, 76% 100%, 76% 84%, 0 84%); padding: 0 26% 0 6%; }
+  .rel[data-n="2"] .rel-arrow[data-fwd="0"] { clip-path: polygon(100% 16%, 24% 16%, 24% 0, 0 50%, 24% 100%, 24% 84%, 100% 84%); padding: 0 6% 0 26%; }
+}
+
+/* ---------------- nest: 包含(入れ子。内側ほど濃い) ---------------- */
+.nest { padding: 10px 12px 12px; background: var(--c); color: var(--ci); border: 2px solid color-mix(in srgb, var(--ci) 25%, var(--c)); border-radius: 16px; }
+.nest-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.nest-label { font-size: 16px; line-height: 1.5; }
+.nest-d1 > .nest-head .nest-label, .nest-d2 > .nest-head .nest-label { font-size: 15px; }
+.nest-note { font-size: 13px; line-height: 1.55; }
+.nest-kids { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: 10px; }
+.nest-kids.nest-deep { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.nest-item { min-width: 0; }
+.nest-item > .nest { height: 100%; border-radius: 12px; }
+
+/* ---------------- beforeafter: 変化の前後(左→右。狭いと上→下) ---------------- */
+.ba { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ba-panel { min-width: 0; padding: 10px 14px 12px; background: var(--card); border: 2px solid var(--line); border-radius: 14px; }
+.ba-before { background: var(--bg); border-style: dashed; border-color: color-mix(in srgb, var(--ink) 30%, var(--card)); }
+.ba-after { border-color: var(--r4); background: color-mix(in srgb, var(--r0) 45%, var(--card)); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+.ba-top { display: flex; align-items: center; gap: 8px; }
+.ba-tag { flex: none; padding: 0 10px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 16%, var(--card)); color: var(--ink); font-size: 12.5px; font-weight: 700; line-height: 1.8; }
+.ba-after .ba-tag { background: var(--r4); color: var(--r4i); }
+.ba-name { flex: 1 1 auto; min-width: 0; font-size: 16px; line-height: 1.45; }
+.ba-ico { flex: none; margin-left: auto; color: var(--sub); }
+.ba-after .ba-ico { color: var(--r4); }
+.ba-items { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.ba-items li { position: relative; padding-left: 1.3em; font-size: 14.5px; line-height: 1.65; }
+.ba-items li::before { content: ""; position: absolute; left: 3px; top: .7em; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 40%, var(--card)); }
+.ba-after .ba-items li::before { background: var(--r4); }
+.ba-change { --rb: var(--rel-1); justify-self: center; width: 190px; max-width: 100%; height: 76px; display: flex; align-items: center; justify-content: center; padding: 0 12% 30px; text-align: center; background: var(--rb); color: var(--rel-1i); font-size: 14px; font-weight: 700; line-height: 1.3; clip-path: polygon(14% 0, 86% 0, 86% 52%, 100% 52%, 50% 100%, 0 52%, 14% 52%); margin: 6px 0; }
+.ba-metrics { margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.ba-metric { padding: 8px 12px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.ba-metric dt { font-size: 13.5px; font-weight: 700; line-height: 1.5; }
+.ba-metric dd { margin: 4px 0 0; display: grid; gap: 5px; }
+.ba-row { display: grid; grid-template-columns: 1.7em minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.ba-row-k { font-size: 12.5px; color: var(--sub); }
+.ba-row-v { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
+.ba-bar { display: block; width: var(--w); height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 38%, var(--card)); }
+.ba-row-after .ba-bar { background: var(--r4); }
+@container fig (min-width: 540px) {
+  .ba { grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr); align-items: stretch; }
+  .ba-change { align-self: center; width: 100%; height: 80px; margin: 0; padding: 0 28% 0 8%; clip-path: polygon(0 16%, 72% 16%, 72% 0, 100% 50%, 72% 100%, 72% 84%, 0 84%); }
+}
+
+/* ---------------- funnel: じょうご(棒の幅が量に比例) ---------------- */
+.fn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.fn-step { display: flex; flex-direction: column; min-width: 0; }
+.fn-line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.fn-label { font-size: 14.5px; line-height: 1.5; }
+.fn-val { flex: none; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fn-bar { width: var(--w); height: 24px; margin: 2px auto 0; background: var(--c); border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, var(--ink)); }
+.fn-note { margin-top: 2px; font-size: 13px; line-height: 1.55; color: var(--sub); text-align: center; }
+.fn-rate { order: -1; align-self: center; position: relative; margin: 6px 0 4px; padding: 0 12px 0 26px; border-radius: 99px; background: var(--bg); color: var(--sub); font-size: 12.5px; line-height: 1.8; }
+.fn-rate::before { content: ""; position: absolute; left: 9px; top: 50%; margin-top: -4px; border-top: 8px solid var(--sub); border-left: 6px solid transparent; border-right: 6px solid transparent; }
+
+/* ---------------- distribution: 分布・普及(山形。面積が割合) ---------------- */
+.ds-plot { position: relative; height: 178px; margin-top: 4px; }
+.ds-svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 150px; display: block; overflow: visible; }
+.ds-seg { fill: var(--c); stroke: var(--card); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.ds-edge { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.ds-base { stroke: var(--sub); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.ds-no { position: absolute; margin-top: 28px; width: 24px; height: 24px; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--c); color: var(--ci); font-size: 13px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--card), 0 0 0 3px color-mix(in srgb, var(--ink) 35%, transparent); }
+.ds-gap { position: absolute; top: 28px; bottom: 0; width: 18px; transform: translateX(-50%); background-color: var(--card); background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 50%, transparent) 0 3px, transparent 3px 8px); border-left: 2px dashed var(--warn); border-right: 2px dashed var(--warn); }
+.ds-gap-label { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 0 10px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); font-size: 12.5px; font-weight: 700; line-height: 1.8; }
+.ds-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.ds-leg { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 3px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); font-size: 13.5px; line-height: 1.6; }
+.ds-leg-no { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--c); color: var(--ci); font-size: 12.5px; font-weight: 700; }
+.ds-leg-pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---------------- spectrum: 1本の軸の上に置く(札は軸の上と下に、重ならないように段分けする) ---------------- */
+.sp-ends { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.sp-line { position: relative; flex: 1; height: 14px; margin: 0 2px; }
+.sp-line::before { content: ""; position: absolute; left: 0; right: 6px; top: 6px; border-top: 2px solid var(--sub); }
+.sp-line::after { content: ""; position: absolute; right: 0; top: 0; border-left: 9px solid var(--sub); border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.sp-to { text-align: right; }
+.sp-stage { position: relative; height: calc((var(--up, 1) + var(--down, 0)) * 36px + 34px); }
+.sp-tag { position: absolute; left: 0; top: 0; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 3px; background: var(--card); border: 2px solid var(--r3); border-radius: 99px; font-size: 13.5px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.sp-no { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--r3); color: var(--r3i); font-size: 12.5px; font-weight: 700; }
+.sp-stem { position: absolute; width: 2px; margin-left: -1px; background: var(--r3); }
+.sp-bar { position: absolute; left: 0; right: 0; top: calc(var(--up, 1) * 36px + 10px); height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--r0), var(--r5)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--r5) 35%, transparent); }
+.sp-dot { position: absolute; top: calc(var(--up, 1) * 36px + 7px); width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--card); border: 4px solid var(--r3); z-index: 1; }
+.sp-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.sp-item { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.65; }
+.sp-item .sp-no { margin-top: 2px; }
+.sp-item-body { min-width: 0; }
+.sp-item-note { margin-left: 6px; color: var(--sub); }
+
+/* ---------------- cycle: 輪の上に段を並べ、弧の矢印で回る ---------------- */
+.cy-stage { position: relative; max-width: 460px; height: 300px; margin: 0 auto; }
+.cy-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.cy-track { fill: none; stroke: color-mix(in srgb, var(--accent) 16%, var(--card)); stroke-width: 12px; }
+.cy-line { fill: none; stroke: var(--accent); stroke-width: 4px; }
+.cy-head { fill: var(--accent); }
+.cy-pill { position: absolute; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 5px 8px 5px 6px; background: var(--card); border: 2px solid var(--accent); border-radius: 14px; font-size: 13px; line-height: 1.35; box-shadow: 0 1px 5px rgba(0, 0, 0, .1); }
+.cy-no { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 700; }
+.cy-label { min-width: 0; overflow-wrap: anywhere; }
+.cy-center { position: absolute; left: 50%; top: 50%; max-width: 38%; transform: translate(-50%, -50%); color: var(--accent); font-size: 17px; font-weight: 700; line-height: 1.4; text-align: center; }
+.fig-cycle .steps { margin-top: 14px; gap: 8px; }
+.fig-cycle .step:not(:last-child)::after { display: none !important; }
+@container fig (min-width: 480px) {
+  .fig-cycle .steps[data-cols] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fig-cycle .step { flex-direction: row; gap: 10px; padding: 8px 12px; }
+}
+
+/* ---------------- matrix: 軸の矢印(低→高。濃いほど強い) ---------------- */
+.mx-head { position: relative; }
+.mx-head[scope="col"] { padding-bottom: 16px; }
+.mx-head[scope="row"] { padding-right: 16px; }
+.mx-head::after { content: ""; position: absolute; }
+.mx-head[scope="col"]::after { left: 0; right: -6px; bottom: 2px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--r0), var(--r3)); }
+.mx-head[scope="col"] ~ .mx-head[scope="col"]::after { right: 0; background: linear-gradient(90deg, var(--r3), var(--r5)); }
+.mx-head[scope="col"] ~ .mx-head[scope="col"]::before { content: ""; position: absolute; right: -9px; bottom: -3px; border-left: 12px solid var(--r5); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+.mx-head[scope="row"]::after { top: 0; bottom: -6px; right: 2px; width: 6px; border-radius: 3px; background: linear-gradient(0deg, var(--r3), var(--r5)); }
+tr + tr > .mx-head[scope="row"]::after { top: -6px; bottom: 0; background: linear-gradient(0deg, var(--r0), var(--r3)); }
+tbody tr:first-child > .mx-head[scope="row"]::before { content: ""; position: absolute; right: -1px; top: -9px; border-bottom: 12px solid var(--r5); border-left: 8px solid transparent; border-right: 8px solid transparent; }
+.mx-cell { color: var(--ink); }
+.mx-00, .mx-11 { background: color-mix(in srgb, var(--r0) 60%, var(--card)); }
+.mx-01 { background: var(--r1); }
+.mx-10 { background: color-mix(in srgb, var(--r0) 22%, var(--card)); }
+.mx-01 .mx-label, .mx-01 .mx-note { color: var(--r1i); }
+.mx-note { color: inherit; }
+
+/* ---------------- flowmap: ヒト・モノ・カネ・情報の動き ---------------- */
+.fl-t-money { --fc: var(--fl-money); } .fl-t-goods { --fc: var(--fl-goods); } .fl-t-info { --fc: var(--fl-info); }
+.fl-t-service { --fc: var(--fl-service); } .fl-t-value { --fc: var(--fl-value); } .fl-t-people { --fc: var(--fl-people); }
+.fl-stage { --nw: clamp(62px, calc((100cqw - 56px * (var(--nc, 3) - 1)) / var(--nc, 3)), 136px); position: relative; display: grid; grid-template-columns: repeat(var(--nc, 3), var(--nw)); justify-content: space-between; align-items: center; gap: 58px 0; padding: 14px 0; }
+.fl-node { --nc-c: var(--ink); z-index: 1; width: 100%; min-height: 80px; padding: 8px 2px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--card); border: 2px solid color-mix(in srgb, var(--nc-c) 55%, var(--card)); border-radius: 14px; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .08); }
+.fl-a-money { --nc-c: var(--fl-money); } .fl-a-product { --nc-c: var(--fl-goods); } .fl-a-data { --nc-c: var(--fl-info); } .fl-a-idea { --nc-c: var(--fl-value); }
+.fl-ico { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--nc-c) 13%, var(--card)); color: var(--nc-c); }
+.fl-name { font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.fl-note { font-size: 12px; line-height: 1.35; color: var(--sub); overflow-wrap: anywhere; }
+.fl-svg { position: absolute; left: 0; top: 0; z-index: 2; overflow: visible; pointer-events: none; }
+.fl-line { fill: none; stroke: var(--fc); stroke-width: 3.2px; stroke-linecap: butt; stroke-linejoin: round; }
+.fl-head { fill: var(--fc); }
+.fl-t-goods .fl-line { stroke-width: 5.4px; }
+.fl-t-info .fl-line { stroke-dasharray: 8 5; }
+.fl-t-service .fl-line { stroke-width: 4.4px; stroke-linecap: round; stroke-dasharray: .1 7; }
+.fl-t-value .fl-line { stroke-dasharray: 12 4 2 4; }
+.fl-t-people .fl-line { stroke-width: 2.4px; }
+.fl-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--fc); color: var(--fl-on); font-size: 12.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--card); }
+.fl-yen { margin-right: 1px; font-size: 12px; }
+.fl-stage .fl-badge { position: absolute; z-index: 3; transform: translate(-50%, -50%); }
+.fl-legend { list-style: none; margin: 10px 0 0; padding: 7px 10px; display: flex; flex-wrap: wrap; gap: 4px 16px; background: var(--bg); border-radius: 10px; font-size: 13px; line-height: 1.6; }
+.fl-leg { display: inline-flex; align-items: center; gap: 6px; }
+.fl-sample { flex: none; overflow: visible; }
+.fl-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.fl-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 10px; background: var(--bg); border-left: 4px solid var(--fc); border-radius: 8px; font-size: 14px; line-height: 1.65; }
+.fl-item .fl-badge { margin-top: 1px; box-shadow: none; }
+.fl-item-body { flex: 1; min-width: 0; }
+.fl-item-ends { margin-left: 6px; color: var(--sub); font-size: 13px; }
+.fl-item-note { margin-top: 1px; }
+@container fig (min-width: 420px) { .fl-name { font-size: 13px; } .fl-note { font-size: 12.5px; } }
