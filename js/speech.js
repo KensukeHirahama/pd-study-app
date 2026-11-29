@@ -2,6 +2,7 @@
 // window.speechSynthesis が無い端末ではボタンを出さない。再生中は「停止」ボタンになり、画面を離れたら止める。
 import { h } from './dom.js';
 import { parseMarks } from './richtext.js';
+import { parseActors, parseFlows, flowSentence } from './flowmap.js';
 
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const t = (v) => str(v).trim();
@@ -86,6 +87,85 @@ function figureSpeech(b) {
     case 'timeline':
       arr(b.events).map(obj).filter((e) => t(e.label)).forEach((e) => out.push(...speechLines(e.when), ...speechLines(e.label), ...note(e.note)));
       break;
+    case 'stages': {
+      const st = arr(b.stages).map(obj).filter((s) => t(s.label));
+      st.forEach((s, i) => out.push(`段階${i + 1}。`, ...speechLines(s.label), ...note(s.desc), ...(t(s.example) ? ['例。', ...speechLines(s.example)] : [])));
+      const ax = obj(b.axis);
+      if (t(ax.from) || t(ax.to)) out.push(`${t(ax.from)}から${t(ax.to)}へ進みます。`);
+      arr(b.brackets).map(obj).forEach((k) => {
+        const a = st[k.from];
+        const z = st[k.to];
+        if (a && z && t(k.label)) out.push(`${t(a.label)}から${t(z.label)}までは、`, ...speechLines(k.label));
+      });
+      break;
+    }
+    case 'relation': {
+      const es = arr(b.entities).map(obj).filter((e) => t(e.id) && t(e.label));
+      es.forEach((e) => {
+        out.push(...speechLines(e.label), ...note(e.sub));
+        arr(e.lines).map(obj).forEach((l) => { if (t(l.k) && t(l.v)) out.push(`${t(l.k)}。`, ...speechLines(l.v)); });
+        if (t(e.metaphor)) out.push('比喩。', ...speechLines(e.metaphor));
+      });
+      const name = new Map(es.map((e) => [t(e.id), t(e.label)]));
+      arr(b.links).map(obj).forEach((l) => { if (name.has(t(l.from)) && name.has(t(l.to)) && t(l.label)) out.push(`${name.get(t(l.from))}から${name.get(t(l.to))}へ、${t(l.label)}。`); });
+      const tb = obj(b.table);
+      const cols = arr(tb.columns).map(t);
+      if (cols.length) {
+        out.push(`${cols[0] || '項目'}ごとに比べます。`);
+        arr(tb.rows).forEach((r) => { const row = arr(r); out.push(...speechLines(row[0])); cols.slice(1).forEach((c, i) => out.push(`${c}は、`, ...speechLines(row[i + 1]))); });
+      }
+      break;
+    }
+    case 'nest': {
+      const walk = (n) => {
+        const node = obj(n);
+        const kids = arr(node.children).map(obj).filter((k) => t(k.label));
+        out.push(...speechLines(node.label), ...note(node.note));
+        if (kids.length) out.push(`${t(node.label)}の中には、${kids.map((k) => t(k.label)).join('、')}が含まれます。`);
+        kids.forEach(walk);
+      };
+      walk(b.root);
+      break;
+    }
+    case 'flowmap': {
+      const actors = parseActors(b);
+      out.push(`登場するのは、${actors.map((a) => a.label).join('、')}です。`);
+      parseFlows(b, actors).forEach((f, i) => out.push(`${i + 1}番目。`, ...speechLines(flowSentence(f)), ...note(f.note)));
+      break;
+    }
+    case 'beforeafter': {
+      const bf = obj(b.before);
+      const af = obj(b.after);
+      const side = (name, d) => [`${name}。`, ...speechLines(d.label), ...arr(d.items).flatMap((i) => speechLines(i))];
+      out.push(...side('変わる前', bf), '変化。', ...speechLines(b.change), ...side('変わった後', af));
+      arr(b.metrics).map(obj).forEach((m) => { if (t(m.label)) out.push(`${t(m.label)}。`, `前は${t(m.before)}、後は${t(m.after)}です。`); });
+      break;
+    }
+    case 'funnel': {
+      const steps = arr(b.steps).map(obj).filter((s) => t(s.label) && typeof s.value === 'number');
+      steps.forEach((s, i) => {
+        out.push(...speechLines(s.label), `${s.value}${t(s.unit)}。`, ...note(s.note));
+        if (i > 0 && steps[i - 1].value > 0) out.push(`前の段の${Math.round((s.value / steps[i - 1].value) * 100)}パーセントです。`);
+      });
+      break;
+    }
+    case 'distribution': {
+      const segs = arr(b.segments).map(obj).filter((s) => t(s.label) && typeof s.pct === 'number');
+      segs.forEach((s) => out.push(...speechLines(s.label), `${s.pct}パーセント。`));
+      const gap = obj(b.gap);
+      if (Number.isInteger(gap.after) && segs[gap.after] && segs[gap.after + 1] && t(gap.label)) {
+        out.push(`${t(segs[gap.after].label)}と${t(segs[gap.after + 1].label)}のあいだに、${t(gap.label)}があります。`);
+      }
+      break;
+    }
+    case 'spectrum': {
+      const ax = obj(b.axis);
+      out.push(`左が${t(ax.from)}、右が${t(ax.to)}です。`);
+      arr(b.items).map(obj).filter((i) => t(i.label) && typeof i.pos === 'number').sort((a, z) => a.pos - z.pos).forEach((i) => {
+        out.push(...speechLines(i.label), i.pos <= 33 ? `${t(ax.from)}に近い。` : i.pos >= 67 ? `${t(ax.to)}に近い。` : 'ちょうど中間。', ...note(i.note));
+      });
+      break;
+    }
     default:
   }
   return out;
@@ -96,7 +176,7 @@ export function blockSpeech(block) {
   const b = obj(block);
   switch (b.type) {
     case 'figure': return figureSpeech(b);
-    case 'case': return [...say(b.title), ...label('状況', b.scene), ...label('困りごと', b.problem), ...label('やったこと', b.action),
+    case 'case': return [...say(b.title), ...(b.diagram && typeof b.diagram === 'object' ? figureSpeech(obj(b.diagram)) : []), ...label('状況', b.scene), ...label('困りごと', b.problem), ...label('やったこと', b.action),
       ...label('結果', b.result), ...label('試験での観点', b.point)];
     case 'point': return [...label(t(b.label) || '試験のツボ', b.text)];
     case 'calc': {

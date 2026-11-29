@@ -1,23 +1,15 @@
-// 節の本文に出す図解・事例・ツボ・例題(スキーマ v2 のブロック)と「ひとことで」。HTML+CSS(grid/flex)だけで描き、SVGや画像は使わない。
+// 節の本文に出す図解・事例・ツボ・例題(スキーマ v3 のブロック)と「ひとことで」。
+// 文字は HTML+CSS、矢印や輪などの形は SVG / CSS で描く(外部の画像・ライブラリは使わない)。
 //
 // 形の定義は CONTENT_SCHEMA.md。形が違う部分は飛ばして表示する(落ちない)。内容側の検査は tools/content_schema.py。
 // 文字列はすべて本文と同じ規則で出す(用語の自動リンク・改行・「・」の箇条書き)。
 // スクリーンリーダーには、図は <figure> の見出し(title と caption)→ 中身の順に、事例・例題は見出し → 項目の順に読まれる。
+// 絵だけの部分(矢印・輪・軸)は読み上げから外し、同じ内容を文や一覧(「顧客から菓子店へ、カネ: 体験料」)で読めるようにしている。
 import { h } from './dom.js';
-import { rich, bodyNodes } from './richtext.js';
-
-const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
-const text = (v) => str(v).trim();
-const arr = (v) => (Array.isArray(v) ? v : []);
-const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-
-let seq = 0;
-const nextId = (p) => `${p}-${++seq}`;
-
-/** 1行の語句(段階名・見出し・セルなど)。用語の自動リンクつき */
-const inline = (t) => rich(text(t));
-/** 文章(補足・事例の本文など)。改行・「・」の箇条書き・用語の自動リンク(本文の段落と同じ) */
-const prose = (t) => bodyNodes(text(t));
+import { text, arr, obj, nextId, inline, prose } from './figtext.js';
+import { FIGURES_V3, compare, cycleRing } from './figures.js';
+import { flowmap } from './flowmap.js';
+import { bodyNodes } from './richtext.js';
 
 /** 「ひとことで」: 小分類の見出しのすぐ下に目立たせて出す一言 */
 export function essenceNode(t) {
@@ -48,7 +40,8 @@ function stepList(b, kind) {
   if (kind !== 'cycle' || !steps.length) return ol;
   const first = text(steps[0].label);
   const last = text(steps[steps.length - 1].label);
-  return h('div', { class: 'cycle-wrap' }, ol,
+  // 輪(円)の上に段を並べ、弧の矢印で回る形。下の一覧が、ふつうの読み上げ用の本体
+  return h('div', { class: 'cycle-wrap' }, cycleRing(steps, b.center), ol,
     h('p', { class: 'cycle-back' }, h('span', { class: 'cycle-back-mark', 'aria-hidden': 'true' }),
       `「${last}」のあと、もう一度「${first}」に戻ってくり返す`));
 }
@@ -93,18 +86,6 @@ function treeItem(n, depth) {
 }
 const tree = (b) => h('ul', { class: 'tree', role: 'list' }, treeItem(b.root, 0));
 
-function compare(b) {
-  const cols = arr(b.columns).map(text);
-  const rows = arr(b.rows).map((r) => arr(r));
-  // 狭い画面では行ごとのカードに変える。そのとき表の意味が消えないよう、役割を明示する
-  return h('table', { class: 'cmp', role: 'table' },
-    h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, cols.map((c) => h('th', { scope: 'col', role: 'columnheader' }, inline(c))))),
-    h('tbody', { role: 'rowgroup' }, rows.map((r) => h('tr', { role: 'row' },
-      cols.map((c, i) => (i === 0
-        ? h('th', { scope: 'row', role: 'rowheader', class: 'cmp-key' }, prose(r[i]))
-        : h('td', { role: 'cell', dataset: { col: c } }, prose(r[i]))))))));
-}
-
 function timeline(b) {
   const ev = arr(b.events).map(obj).filter((e) => text(e.label));
   return h('ol', { class: 'timeline', role: 'list' }, ev.map((e) => h('li', { class: 'tl-item' },
@@ -115,14 +96,25 @@ function timeline(b) {
 
 const FIGURES = {
   flow: (b) => stepList(b, 'flow'), cycle: (b) => stepList(b, 'cycle'), layers, matrix, tree, compare, timeline,
+  ...FIGURES_V3, flowmap,
 };
+
+/** 図(figure オブジェクト)→ <figure>。種類が読めなければ null。事例の diagram にも使う */
+function figureNode(d) {
+  const kind = text(d.kind);
+  const make = Object.prototype.hasOwnProperty.call(FIGURES, kind) ? FIGURES[kind] : null;
+  return make ? figure(d, kind, make(d)) : null;
+}
 
 // ---- 事例・ツボ・例題 ----
 function caseCard(b) {
   const id = nextId('case');
   const row = (cls, label, t) => (text(t) ? h('div', { class: `case-row case-${cls}` }, h('dt', null, label), h('dd', null, prose(t))) : null);
+  const diagram = b.diagram && typeof b.diagram === 'object' ? figureNode(obj(b.diagram)) : null; // 動きや前後を描いた図(カードの冒頭)
+  if (diagram) diagram.classList.add('fig-in-case');
   return h('div', { class: 'case', role: 'group', 'aria-labelledby': id },
     h('h3', { class: 'case-title', id }, inline(b.title)),
+    diagram,
     h('dl', { class: 'case-list' },
       row('scene', '状況', b.scene), row('problem', '困りごと', b.problem), row('action', 'やったこと', b.action), row('result', '結果', b.result)),
     text(b.point) ? h('div', { class: 'case-point' }, h('strong', { class: 'case-point-label' }, '試験での観点'), h('div', { class: 'case-point-text' }, prose(b.point))) : null);
@@ -150,10 +142,7 @@ function calcBox(b) {
 export function blockNode(b) {
   try {
     const d = obj(b);
-    if (d.type === 'figure') {
-      const make = Object.prototype.hasOwnProperty.call(FIGURES, d.kind) ? FIGURES[d.kind] : null;
-      return make ? figure(d, d.kind, make(d)) : null;
-    }
+    if (d.type === 'figure') return figureNode(d);
     if (d.type === 'case') return caseCard(d);
     if (d.type === 'point') return pointBox(d);
     if (d.type === 'calc') return calcBox(d);
